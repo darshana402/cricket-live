@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, type Session } from './api';
-import { button, card, ErrorBox, link } from './ui';
+import { button, card, ErrorBox, input, link } from './ui';
 
 export function Auth({ onLogin }: { onLogin: (session: Session) => void }) {
   const [signup, setSignup] = useState(false);
@@ -29,13 +29,32 @@ export function Auth({ onLogin }: { onLogin: (session: Session) => void }) {
         autoComplete={autoComplete}
         required
         minLength={name === 'password' && signup ? 6 : undefined}
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 focus-visible:outline-2 focus-visible:outline-emerald-700"
+        className={input}
       />
     </label>
   );
 
   return (
-    <form onSubmit={submit} className={`${card} mx-auto max-w-sm space-y-3`}>
+    <div className="grid gap-4 lg:flex-1 lg:grid-cols-[1.4fr_1fr]">
+      <section className="bg-stadium flex flex-col justify-center gap-6 rounded-2xl p-8 text-white">
+        <p className="text-4xl font-black leading-tight sm:text-5xl">
+          Every ball.<br /><span className="text-amber-300">Every roar.</span>
+        </p>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {[
+            ['🏏', 'Live score', 'Updates ball by ball.'],
+            ['🎯', 'Predict', 'Guess the runs in an over and climb the leaderboard.'],
+            ['💬', 'Chat and ask', 'Talk with fans and ask about the match.'],
+          ].map(([icon, title, text]) => (
+            <li key={title} className="rounded-xl bg-white/10 p-4">
+              <span aria-hidden="true" className="text-2xl">{icon}</span>
+              <p className="mt-2 font-bold">{title}</p>
+              <p className="text-sm text-emerald-100">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <form onSubmit={submit} className={`${card} flex flex-col justify-center gap-3`}>
       <h2 className="text-lg font-semibold">{signup ? 'Create account' : 'Log in'}</h2>
       {signup && field('Name', 'name', 'text', 'name')}
       {field('Email', 'email', 'email', 'email')}
@@ -50,6 +69,7 @@ export function Auth({ onLogin }: { onLogin: (session: Session) => void }) {
           {signup ? 'Log in' : 'Create account'}
         </button>
       </p>
-    </form>
+      </form>
+    </div>
   );
 }

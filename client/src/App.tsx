@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Session } from './api';
 import { Auth } from './Auth';
 import { MatchList, MatchPage } from './Matches';
-import { link } from './ui';
 
 const KEY = 'cricket-live-session';
 
@@ -39,17 +38,27 @@ export function App() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-2xl p-4">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-emerald-800">Cricket Live</h1>
-        {session && (
-          <p className="text-sm">
-            {session.user.name} ({session.user.role}) ·{' '}
-            <button className={link} onClick={logout}>Log out</button>
-          </p>
-        )}
+    <div className="flex min-h-screen flex-col">
+      <header className="bg-stadium text-white">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4">
+          <h1 className="flex items-center gap-2 text-2xl font-black tracking-tight">
+            <span aria-hidden="true" className="size-6 rounded-full border-y-2 border-dashed border-white/80 bg-red-600" />
+            Cricket <span className="text-amber-300">Live</span>
+          </h1>
+          {session && (
+            <p className="flex items-center gap-3 text-sm">
+              <span>{session.user.name} ({session.user.role})</span>
+              <button
+                className="rounded-full bg-white/15 px-3 py-1 font-medium hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+                onClick={logout}
+              >
+                Log out
+              </button>
+            </p>
+          )}
+        </div>
       </header>
-      <main>
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-4">
         {!session ? (
           <Auth onLogin={login} />
         ) : matchId === null ? (
@@ -58,6 +67,7 @@ export function App() {
           <MatchPage session={session} onExpired={logout} id={matchId} onBack={showList} />
         )}
       </main>
+      <footer className="bg-stadium p-3 text-center text-sm text-emerald-100">Ball by ball, as it happens.</footer>
     </div>
   );
 }

@@ -29,20 +29,28 @@ function useLoad<T>(load: () => Promise<T>, onExpired: () => void) {
 
 function ScoreLines({ match }: { match: Match }) {
   return (
-    <ul className="mt-2 space-y-1">
+    <ul className="mt-3 grid gap-3 sm:grid-cols-2">
       {[match.teamA, match.teamB].map((team, i) => {
         const s = match.score.find((x) => x.innings === i + 1);
         return (
-          <li key={team} className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span>{team}</span>
-            {s ? (
-              <span className="text-right">
-                <strong className="text-xl">{s.runs}/{s.wickets}</strong>{' '}
-                <span className="text-sm text-slate-600">({s.overs} overs, run rate {s.runRate})</span>
-              </span>
-            ) : (
-              <span className="text-sm text-slate-500">Yet to bat</span>
-            )}
+          <li key={team} className="flex items-center gap-3 rounded-xl bg-white/10 p-4">
+            <span
+              aria-hidden="true"
+              className={`grid size-12 shrink-0 place-items-center rounded-full text-lg font-black ${i ? 'bg-sky-300 text-sky-950' : 'bg-amber-300 text-amber-950'}`}
+            >
+              {team.split(' ').map((word) => word[0]).join('').slice(0, 3)}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold">{team}</span>
+              {s ? (
+                <>
+                  <strong className="text-4xl font-black tabular-nums">{s.runs}/{s.wickets}</strong>
+                  <span className="block text-sm text-emerald-100">{s.overs} overs · run rate {s.runRate}</span>
+                </>
+              ) : (
+                <span className="text-sm text-emerald-100">Yet to bat</span>
+              )}
+            </span>
           </li>
         );
       })}
@@ -59,17 +67,33 @@ export function MatchList({ session, onExpired, onOpen }: Props & { onOpen: (id:
   if (!data.matches.length) return <p>No matches yet.</p>;
 
   return (
-    <ul className="space-y-3">
-      {data.matches.map((m) => (
-        <li key={m.id} className={card}>
-          <p className="text-xs font-semibold uppercase text-slate-500">{m.status}</p>
-          <ScoreLines match={m} />
-          <button className={`${link} mt-3`} onClick={() => onOpen(m.id)}>
-            Open {m.teamA} vs {m.teamB}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-1 flex-col gap-4">
+      <h2 className="text-2xl font-black text-emerald-900">Matches</h2>
+      <ul className="grid flex-1 gap-4 lg:grid-cols-[repeat(auto-fit,minmax(32rem,1fr))]">
+        {data.matches.map((m) => (
+          <li key={m.id} className="bg-stadium flex flex-col justify-center rounded-2xl p-6 text-white shadow-lg">
+            <p className="w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wide">{m.status}</p>
+            <ScoreLines match={m} />
+            <button className={`${button} mt-4 w-fit`} onClick={() => onOpen(m.id)}>
+              Open {m.teamA} vs {m.teamB} →
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ul className="grid gap-4 md:grid-cols-3">
+        {[
+          ['🎯', 'Predict the next over', 'Pick 0-5, 6-10 or 11+ runs. The right pick earns 10 points.'],
+          ['✨', 'Ask the match', 'Ask a question and get an answer about this match.'],
+          ['💬', 'Join the fan chat', 'Share every four, six and wicket with other fans.'],
+        ].map(([icon, title, text]) => (
+          <li key={title} className={card}>
+            <span aria-hidden="true" className="text-3xl">{icon}</span>
+            <h3 className="mt-2 font-bold">{title}</h3>
+            <p className="text-sm text-slate-600">{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -88,6 +112,21 @@ const describe = (b: Ball) => {
   if (b.extraType) return `${b.extraRuns} ${b.extraType === 'bye' ? 'bye' : 'leg bye'}`;
   return `${b.runsBat} ${b.runsBat === 1 ? 'run' : 'runs'}`;
 };
+
+function Chip({ ball }: { ball: Ball }) {
+  const colour = ball.wicket
+    ? 'bg-red-600 text-white'
+    : ball.runsBat >= 6
+      ? 'bg-amber-400 text-amber-950'
+      : ball.runsBat >= 4
+        ? 'bg-emerald-500 text-emerald-950'
+        : 'bg-slate-200 text-slate-900';
+  return (
+    <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold ${colour}`}>
+      {mark(ball)}
+    </span>
+  );
+}
 
 export function MatchPage({ session, onExpired, id, onBack }: Props & { id: number; onBack: () => void }) {
   const load = useCallback(async () => {
@@ -119,55 +158,68 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
   const match = { ...data.match, score: inningsScores(balls) };
   const last = balls.at(-1);
   const changed = JSON.stringify([openOver(balls), last && overResult(balls, last)]);
+  const thisOver = last ? balls.filter((b) => b.innings === last.innings && b.over === last.over) : [];
+  const [first, second] = match.score;
+  const needed = first && second && !matchFinished(balls) ? first.runs + 1 - second.runs : 0;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {back}
-      <section className={card} aria-live="polite">
-        <h2 className="text-lg font-semibold">{data.match.teamA} vs {data.match.teamB}</h2>
+      <section className="bg-stadium rounded-2xl p-6 text-white shadow-lg" aria-live="polite">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-black">{data.match.teamA} vs {data.match.teamB}</h2>
+          <p role="status" className={`rounded-full px-3 py-1 text-sm font-bold ${connected ? 'bg-red-600' : 'bg-amber-700'}`}>
+            {connected ? '● Live' : 'Connecting…'}
+          </p>
+        </div>
         <ScoreLines match={match} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-emerald-100">{thisOver.length ? 'This over' : 'Waiting for the first ball'}</span>
+            {thisOver.map((b) => <Chip key={b.seq} ball={b} />)}
+          </div>
+          {needed > 0 && <p className="font-bold text-amber-300">{data.match.teamB} need {needed} to win</p>}
+          {session.user.role === 'admin' && (
+            <button
+              className="rounded-lg bg-amber-300 px-4 py-2 font-bold text-amber-950 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50"
+              onClick={simulate}
+              disabled={busy || matchFinished(balls)}
+            >
+              Simulate next ball
+            </button>
+          )}
+        </div>
       </section>
-      <p role="status" className={`text-sm font-medium ${connected ? 'text-emerald-700' : 'text-amber-700'}`}>
-        {connected ? '● Live' : 'Connecting…'}
-      </p>
       {simulateError && <ErrorBox message={simulateError} />}
-      <div>
-        {session.user.role === 'admin' && (
-          <button className={button} onClick={simulate} disabled={busy || matchFinished(balls)}>
-            Simulate next ball
-          </button>
-        )}
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="min-w-0 space-y-4">
+          <Predictions session={session} id={id} changed={changed} onExpired={onExpired} />
+          <Ask session={session} id={id} onExpired={onExpired} />
+        </div>
+        <div className="min-w-0 space-y-4">
+          <Chat session={session} id={id} live={chat} connected={connected} onExpired={onExpired} />
+        </div>
+        <section className={`${card} min-w-0 md:col-span-2 xl:col-span-1`}>
+          <h3 className="mb-2 text-lg font-bold">🏏 Ball by ball</h3>
+          {!latest.length && (
+            <p className="text-slate-600">{connected ? 'No balls bowled yet.' : 'Loading balls…'}</p>
+          )}
+          <ol tabIndex={0} aria-label="Ball by ball" className="max-h-[34rem] divide-y divide-slate-100 overflow-y-auto">
+            {latest.map((b) => (
+              <li key={b.seq} className="flex items-center gap-3 py-2">
+                <span aria-hidden="true" className="w-8 shrink-0 text-sm text-slate-500">{b.over - 1}.{b.ball}</span>
+                <Chip ball={b} />
+                <span className="min-w-0 text-sm break-words">
+                  <span className="sr-only">Over {b.over}, ball {b.ball}. </span>
+                  {b.bowler} to {b.batter}: <strong>{describe(b)}</strong>
+                  {b.innings === 2 && <span className="text-slate-500"> (2nd innings)</span>}
+                  {b.commentary && <span className="block text-slate-600">{b.commentary}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
       </div>
-      <Predictions session={session} id={id} changed={changed} onExpired={onExpired} />
-      <Ask session={session} id={id} onExpired={onExpired} />
-      <Chat session={session} id={id} live={chat} connected={connected} onExpired={onExpired} />
-      <section className={card}>
-        <h3 className="mb-2 font-semibold">Ball by ball</h3>
-        {!latest.length && (
-          <p className="text-slate-600">{connected ? 'No balls bowled yet.' : 'Loading balls…'}</p>
-        )}
-        <ol className="divide-y divide-slate-100">
-          {latest.map((b) => (
-            <li key={b.seq} className="flex items-center gap-3 py-2">
-              <span aria-hidden="true" className="w-8 shrink-0 text-sm text-slate-500">{b.over - 1}.{b.ball}</span>
-              <span
-                aria-hidden="true"
-                className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold ${
-                  b.wicket ? 'bg-red-600 text-white' : b.runsBat >= 4 ? 'bg-emerald-600 text-white' : 'bg-slate-200'
-                }`}
-              >
-                {mark(b)}
-              </span>
-              <span className="min-w-0 text-sm break-words">
-                <span className="sr-only">Over {b.over}, ball {b.ball}. </span>
-                {b.bowler} to {b.batter}: <strong>{describe(b)}</strong>
-                {b.innings === 2 && <span className="text-slate-500"> (2nd innings)</span>}
-                {b.commentary && <span className="block text-slate-600">{b.commentary}</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
     </div>
   );
 }

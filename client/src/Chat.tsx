@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, type ChatMessage, type Session } from './api';
-import { button, card, ErrorBox } from './ui';
+import { button, card, ErrorBox, input } from './ui';
 
 export function Chat({ session, id, live, connected, onExpired }: {
   session: Session; id: number; live: ChatMessage[]; connected: boolean; onExpired: () => void;
@@ -42,11 +42,11 @@ export function Chat({ session, id, live, connected, onExpired }: {
 
   return (
     <section className={card}>
-      <h3 className="mb-2 font-semibold">Fan chat</h3>
-      <ul ref={list} role="log" aria-label="Chat messages" tabIndex={0} className="mb-2 max-h-52 space-y-1 overflow-y-auto text-sm">
+      <h3 className="mb-2 text-lg font-bold">💬 Fan chat</h3>
+      <ul ref={list} role="log" aria-label="Chat messages" tabIndex={0} className="mb-2 h-64 space-y-2 overflow-y-auto rounded-xl bg-emerald-50 p-3 text-sm">
         {!messages.length && <li className="text-slate-600">No messages yet. Say hello!</li>}
         {messages.map((m) => (
-          <li key={m.id} className="break-words">
+          <li key={m.id} className={`w-fit max-w-[85%] rounded-xl px-3 py-1.5 break-words ${m.userId === session.user.id ? 'ml-auto bg-emerald-200' : 'bg-white'}`}>
             <strong>{m.userId === session.user.id ? 'You' : m.name}:</strong> {m.text}
           </li>
         ))}
@@ -59,7 +59,7 @@ export function Chat({ session, id, live, connected, onExpired }: {
           maxLength={300}
           onChange={(e) => setText(e.target.value)}
           placeholder="Type a message"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 focus-visible:outline-2 focus-visible:outline-emerald-700"
+          className={input}
         />
         <button className={button} disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
       </form>

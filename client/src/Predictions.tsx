@@ -55,7 +55,7 @@ export function Predictions({ session, id, changed, onExpired }: {
     <>
       {fan && (
         <section className={card}>
-          <h3 className="mb-2 font-semibold">Predict the runs</h3>
+          <h3 className="mb-2 text-lg font-bold">🎯 Predict the runs</h3>
           {error && <ErrorBox message={error} />}
           {!data.open ? (
             <p className="text-slate-600">No more overs to predict.</p>
@@ -85,7 +85,7 @@ export function Predictions({ session, id, changed, onExpired }: {
         </section>
       )}
       <section className={card}>
-        <h3 className="mb-2 font-semibold">Leaderboard</h3>
+        <h3 className="mb-2 text-lg font-bold">🏆 Leaderboard</h3>
         {!data.leaderboard.length ? (
           <p className="text-slate-600">No predictions yet.</p>
         ) : (
@@ -95,8 +95,8 @@ export function Predictions({ session, id, changed, onExpired }: {
             </thead>
             <tbody>
               {data.leaderboard.map((r) => (
-                <tr key={r.userId} className={r.userId === session.user.id ? 'font-bold' : ''}>
-                  <td>{r.rank}</td><td>{r.name}</td><td className="text-right">{r.points}</td>
+                <tr key={r.userId} className={`border-t border-slate-100 ${r.userId === session.user.id ? 'bg-amber-100 font-bold' : ''}`}>
+                  <td className="py-2">{['🥇', '🥈', '🥉'][r.rank - 1] ?? r.rank}</td><td>{r.name}</td><td className="text-right">{r.points}</td>
                 </tr>
               ))}
             </tbody>
