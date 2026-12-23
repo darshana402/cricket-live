@@ -1,0 +1,66 @@
+# Cricket Live
+
+Live cricket scores with over predictions, fan chat, AI commentary and "Ask the match".
+
+## Parts
+| Folder | What | Tools |
+|---|---|---|
+| `server` | API, WebSocket, rules, AI | Node, Express, TypeScript, `ws` |
+| `client` | Screens | React, Vite, Tailwind |
+| database | Users, matches, balls, predictions, chat | PostgreSQL |
+
+## Setup
+Needs Node 24 and PostgreSQL.
+
+```sh
+cd server
+npm install
+cp .env.example .env      # then fill in DATABASE_URL, JWT_SECRET and GEMINI_API_KEY
+npm run db:setup
+npm run db:seed
+
+cd ../client
+npm install
+```
+
+## Run
+Start each in its own window:
+
+```sh
+npm --prefix server run dev   # http://localhost:4000
+npm --prefix client run dev   # http://localhost:5173
+```
+
+New accounts are fans. To make one an admin: `npm --prefix server run make-admin -- you@example.com`.
+
+## Test
+`npm --prefix server test` uses your database (it removes what it creates) and never calls the AI.
+
+## API
+`GET /api/health`, `POST /api/auth/signup`, `POST /api/auth/login`, then with `Authorization: Bearer <token>`:
+
+| Request | Purpose |
+|---|---|
+| `GET /api/matches` | Matches and scores |
+| `GET /api/matches/:id/balls?since=<seq>` | Balls after `seq` |
+| `POST /api/matches/:id/simulate` | Next ball (admin) |
+| `GET`, `POST /api/matches/:id/predictions` | Own predictions, make one (fan) |
+| `GET /api/matches/:id/leaderboard` | Points |
+| `GET`, `POST /api/matches/:id/chat` | Chat |
+| `POST /api/matches/:id/ask` | Ask about the match |
+
+Live feed: `ws://localhost:4000/ws?matchId=<id>&since=<seq>` sends `ball`, `commentary` and `chat` messages.
+
+## Choices made
+- Matches are 20 overs a side, with made-up teams and players.
+- The WebSocket needs no login.
+- Admins cannot predict, because they control the balls.
+- The AI never calculates numbers: answers come from the database.
+- Without the AI, commentary uses ready-made lines and chat uses a word filter.
+
+## Known limits
+- The chat rate limit and the live feed are kept in one server's memory (no Redis yet).
+- Simulated matches have no run-outs, and a tie is not broken.
+
+## Deploy
+`render.yaml` sets up one web service and one PostgreSQL database on Render. Set `GEMINI_API_KEY` in the Render dashboard.

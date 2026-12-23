@@ -1,0 +1,31 @@
+{
+  "name": "cricket-live-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "db:setup": "tsx src/db/setup.ts",
+    "typecheck": "tsc --noEmit",
+    "make-admin": "tsx src/db/make-admin.ts",
+    "test": "tsx --import ./test/no-ai.mjs --test test/*.test.ts",
+    "db:seed": "tsx src/db/seed.ts",
+    "start": "tsx src/db/setup.ts && tsx src/db/seed.ts && tsx src/index.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2"
+  }
+}
