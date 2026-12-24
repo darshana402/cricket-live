@@ -56,7 +56,7 @@ Live feed: `ws://localhost:4000/ws?matchId=<id>&since=<seq>` sends `ball`, `comm
 - Matches are 20 overs a side, with made-up teams and players.
 - The WebSocket needs no login.
 - A match plays a ball every 3 seconds while a fan has it open (`watch=1` on the WebSocket). An admin can stop it.
-- A finished match shows the winner and starts again after 1 minute. Earlier games are kept in `past_balls` and `past_predictions`.
+- A finished match shows the winner and starts again after 1 minute. The chat is cleared too. Earlier games are kept in `past_balls`, `past_predictions` and `past_chat_messages`.
 - Admins cannot predict, because they control the balls.
 - The AI never calculates numbers: answers come from the database.
 - Without the AI, commentary uses ready-made lines and chat uses a word filter.

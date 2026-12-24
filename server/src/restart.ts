@@ -5,7 +5,7 @@ const RESTART_MS = () => Number(process.env.RESTART_MS) || 60_000;
 const pending = new Set<number>();
 
 // Saves the finished game to history and clears the match for a new one.
-async function reset(matchId: number) {
+export async function reset(matchId: number) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -21,6 +21,8 @@ async function reset(matchId: number) {
          seq_base = coalesce((SELECT max(seq) FROM balls WHERE match_id = $1), seq_base) WHERE id = $1`,
       [matchId],
     );
+    await client.query('INSERT INTO past_chat_messages SELECT *, now() FROM chat_messages WHERE match_id = $1', [matchId]);
+    await client.query('DELETE FROM chat_messages WHERE match_id = $1', [matchId]);
     await client.query('DELETE FROM balls WHERE match_id = $1', [matchId]);
     await client.query('DELETE FROM predictions WHERE match_id = $1', [matchId]);
     await client.query('COMMIT');

@@ -8,9 +8,17 @@ export function useLiveBalls(matchId: number, watch: boolean) {
   const [balls, setBalls] = useState<Ball[]>([]);
   const [connected, setConnected] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [round, setRound] = useState(0); // goes up each time the match starts again
 
   useEffect(() => {
     let last = 0;
+    let innings = 0;
+    const newRound = () => {
+      innings = 0;
+      setBalls([]);
+      setChat([]);
+      setRound((n) => n + 1);
+    };
     let stopped = false;
     let attempts = 0;
     let timer: number | undefined;
@@ -29,14 +37,16 @@ export function useLiveBalls(matchId: number, watch: boolean) {
       socket.onmessage = (event) => {
         const data = JSON.parse(event.data);
         if (data.type === 'auto') return setAuto(data.on);
-        if (data.type === 'reset') return setBalls([]);
+        if (data.type === 'reset') return newRound();
         if (data.type === 'chat') return setChat((old) => [...old, data]);
         if (data.type === 'commentary')
           return setBalls((old) => old.map((b) => (b.seq === data.seq ? { ...b, commentary: data.commentary } : b)));
         if (data.type !== 'ball' || data.seq <= last) return;
         last = data.seq;
         // Back to the first innings means a new game began while we were disconnected.
-        setBalls((old) => (old.length && data.innings < old[old.length - 1]!.innings ? [data] : [...old, data]));
+        if (data.innings < innings) newRound();
+        innings = data.innings;
+        setBalls((old) => [...old, data]);
       };
       socket.onclose = () => {
         if (stopped) return;
@@ -54,5 +64,5 @@ export function useLiveBalls(matchId: number, watch: boolean) {
     };
   }, [matchId, watch]);
 
-  return { balls, chat, auto, connected };
+  return { balls, chat, auto, connected, round };
 }

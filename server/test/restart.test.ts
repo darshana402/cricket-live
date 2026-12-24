@@ -31,6 +31,9 @@ test('announces the winner, then starts again with seq still rising', async () =
   const mine = async () =>
     ((await (await fetch(`${base}/matches`, { headers })).json()) as any).matches.find((m: any) => m.id === matchId);
 
+  const chat = `${base}/matches/${matchId}/chat`;
+  assert.equal((await fetch(chat, { method: 'POST', headers, body: '{"text":"Good game"}' })).status, 201);
+
   // Team A: all out for 0. Team B: all out for 0 too.
   for (let i = 0; i < 20; i++) assert.equal((await bowl()).status, 201);
   assert.equal((await mine()).result, 'Match tied');
@@ -44,6 +47,9 @@ test('announces the winner, then starts again with seq still rising', async () =
   assert.equal(next.ball.innings, 1);
   const kept = await pool.query('SELECT count(*)::int AS n FROM past_balls WHERE match_id = $1', [matchId]);
   assert.equal(kept.rows[0].n, 20);
+  assert.deepEqual(((await (await fetch(chat, { headers })).json()) as any).messages, []);
+  const oldChat = await pool.query('SELECT text FROM past_chat_messages WHERE match_id = $1', [matchId]);
+  assert.equal(oldChat.rows[0].text, 'Good game');
 });
 
 test('says who won and by how much', () => {

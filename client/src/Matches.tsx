@@ -38,7 +38,7 @@ function ScoreLines({ match }: { match: Match }) {
               aria-hidden="true"
               className={`grid size-12 shrink-0 place-items-center rounded-full text-lg font-black ${i ? 'bg-sky-300 text-sky-950' : 'bg-amber-300 text-amber-950'}`}
             >
-              {team.split(' ').map((word) => word[0]).join('').slice(0, 3)}
+              {team.includes(' ') ? team.split(' ').map((word) => word[0]).join('') : team.slice(0, 3).toUpperCase()}
             </span>
             <span className="min-w-0">
               <span className="block font-semibold">{team}</span>
@@ -135,7 +135,7 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
     return { match: list.matches.find((m) => m.id === id) };
   }, [id, session.token]);
   const { data, error, reload } = useLoad(load, onExpired);
-  const { balls, chat, auto: liveAuto, connected } = useLiveBalls(id, session.user.role === 'fan');
+  const { balls, chat, auto: liveAuto, connected, round } = useLiveBalls(id, session.user.role === 'fan');
   const [simulateError, setSimulateError] = useState('');
 
   async function toggleAuto(on: boolean) {
@@ -203,7 +203,7 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
           {session.user.role === 'fan' && <Ask session={session} id={id} onExpired={onExpired} />}
         </div>
         <div className="min-w-0 space-y-4">
-          <Chat session={session} id={id} live={chat} connected={connected} onExpired={onExpired} />
+          <Chat key={round} session={session} id={id} live={chat} connected={connected} onExpired={onExpired} />
         </div>
         <section className={`${card} min-w-0 md:col-span-2 xl:col-span-1`}>
           <h3 className="mb-2 text-lg font-bold">🏏 Ball by ball</h3>

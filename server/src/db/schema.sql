@@ -67,3 +67,9 @@ CREATE TABLE IF NOT EXISTS past_predictions (
   archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS past_chat_messages (
+  LIKE chat_messages,
+  archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+);
