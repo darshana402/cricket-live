@@ -16,6 +16,8 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false # you type this into Render; it is never stored in the code
+      - key: GROQ_API_KEY
+        sync: false
 databases:
   - name: cricket-live-db
     plan: free

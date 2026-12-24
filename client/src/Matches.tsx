@@ -3,7 +3,7 @@ import { api, ApiError, type Ball, type Match, type Session } from './api';
 import { button, card, ErrorBox, link } from './ui';
 import { useLiveBalls } from './useLiveBalls';
 // The same scoring rules as the server, so the two can never disagree.
-import { inningsScores, matchFinished, openOver, overResult } from '../../server/src/cricket';
+import { inningsScores, matchFinished, openOver, resultOf, overResult } from '../../server/src/cricket';
 import { Predictions } from './Predictions';
 import { Chat } from './Chat';
 import { Ask } from './Ask';
@@ -74,6 +74,7 @@ export function MatchList({ session, onExpired, onOpen }: Props & { onOpen: (id:
           <li key={m.id} className="bg-stadium flex flex-col justify-center rounded-2xl p-6 text-white shadow-lg">
             <p className="w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wide">{m.status}</p>
             <ScoreLines match={m} />
+            {m.result && <p className="font-bold text-amber-300">🏆 {m.result}</p>}
             <button className={`${button} mt-4 w-fit`} onClick={() => onOpen(m.id)}>
               Open {m.teamA} vs {m.teamB} →
             </button>
@@ -135,7 +136,6 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
   }, [id, session.token]);
   const { data, error, reload } = useLoad(load, onExpired);
   const { balls, chat, auto: liveAuto, connected } = useLiveBalls(id, session.user.role === 'fan');
-  const [busy, setBusy] = useState(false);
   const [simulateError, setSimulateError] = useState('');
 
   async function toggleAuto(on: boolean) {
@@ -145,17 +145,6 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
     } catch (e) {
       setSimulateError((e as Error).message);
     }
-  }
-
-  async function simulate() {
-    setBusy(true);
-    setSimulateError('');
-    try {
-      await api(`/matches/${id}/simulate`, session.token, {});
-    } catch (e) {
-      setSimulateError((e as Error).message);
-    }
-    setBusy(false);
   }
 
   const back = <button className={link} onClick={onBack}>← All matches</button>;
@@ -197,22 +186,21 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
               >
                 {(liveAuto ?? data.match!.auto) && !matchFinished(balls) ? 'Stop auto play' : 'Start auto play'}
               </button>
-            <button
-              className="rounded-lg bg-amber-300 px-4 py-2 font-bold text-amber-950 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50"
-              onClick={simulate}
-              disabled={busy || matchFinished(balls)}
-            >
-              Simulate next ball
-            </button>
             </div>
           )}
         </div>
       </section>
       {simulateError && <ErrorBox message={simulateError} />}
+      {matchFinished(balls) && (
+        <div role="status" className="rounded-2xl bg-amber-100 p-4 text-center text-amber-950">
+          <p className="text-xl font-black">🏆 {resultOf(balls, data.match.teamA, data.match.teamB)}</p>
+          <p>A new match starts in about a minute.</p>
+        </div>
+      )}
       <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         <div className="min-w-0 space-y-4">
           <Predictions session={session} id={id} changed={changed} onExpired={onExpired} />
-          <Ask session={session} id={id} onExpired={onExpired} />
+          {session.user.role === 'fan' && <Ask session={session} id={id} onExpired={onExpired} />}
         </div>
         <div className="min-w-0 space-y-4">
           <Chat session={session} id={id} live={chat} connected={connected} onExpired={onExpired} />

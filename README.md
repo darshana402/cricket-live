@@ -56,6 +56,7 @@ Live feed: `ws://localhost:4000/ws?matchId=<id>&since=<seq>` sends `ball`, `comm
 - Matches are 20 overs a side, with made-up teams and players.
 - The WebSocket needs no login.
 - A match plays a ball every 3 seconds while a fan has it open (`watch=1` on the WebSocket). An admin can stop it.
+- A finished match shows the winner and starts again after 1 minute. Earlier games are kept in `past_balls` and `past_predictions`.
 - Admins cannot predict, because they control the balls.
 - The AI never calculates numbers: answers come from the database.
 - Without the AI, commentary uses ready-made lines and chat uses a word filter.
@@ -66,3 +67,6 @@ Live feed: `ws://localhost:4000/ws?matchId=<id>&since=<seq>` sends `ball`, `comm
 
 ## Deploy
 `render.yaml` sets up one web service and one PostgreSQL database on Render. Set `GEMINI_API_KEY` in the Render dashboard.
+
+## AI providers
+Groq writes ball commentary, 12 balls per request. Gemini moderates chat and reads questions. Set `GROQ_API_KEY` and `GEMINI_API_KEY`.

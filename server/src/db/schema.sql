@@ -52,3 +52,18 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   text       TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A finished match starts again. seq keeps rising across restarts, so reconnecting clients miss nothing.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS seq_base INT NOT NULL DEFAULT 0;
+
+-- Balls and predictions of earlier games are kept here.
+CREATE TABLE IF NOT EXISTS past_balls (
+  LIKE balls,
+  archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS past_predictions (
+  LIKE predictions,
+  archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
+);

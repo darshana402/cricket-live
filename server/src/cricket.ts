@@ -129,3 +129,14 @@ export function overResult(balls: Ball[], { innings, over }: OverId) {
     (bowled.length > 0 && inningsOver(balls, innings, innings === 2 ? target(balls) : null));
   return ended ? score(bowled).runs : null;
 }
+
+// Who won, or null while the match is still being played.
+export function resultOf(balls: Ball[], teamA: string, teamB: string) {
+  if (!matchFinished(balls)) return null;
+  const first = score(balls.filter((b) => b.innings === 1));
+  const second = score(balls.filter((b) => b.innings === 2));
+  const by = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (second.runs > first.runs) return `${teamB} won by ${by(10 - second.wickets, 'wicket')}`;
+  if (first.runs > second.runs) return `${teamA} won by ${by(first.runs - second.runs, 'run')}`;
+  return 'Match tied';
+}

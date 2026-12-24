@@ -11,6 +11,8 @@ export function autoPlay(step: (matchId: number) => Promise<boolean>) {
   const running = new Map<number, Run>();
   const paused = new Set<number>(); // an admin pressed Stop, so fans do not restart it
   const leaving = new Map<number, NodeJS.Timeout>();
+  const fans = new Map<number, number>();
+  const wanted = new Set<number>(); // an admin's auto play that reached the end of a match
 
   function stop(id: number) {
     const run = running.get(id);
@@ -36,13 +38,17 @@ export function autoPlay(step: (matchId: number) => Promise<boolean>) {
       });
       if (running.get(id) !== run) return; // stopped while this ball was being saved
       if (more) run.timer = setTimeout(next, AUTO_MS());
-      else stop(id);
+      else {
+        if (!run.byFans) wanted.add(id);
+        stop(id);
+      }
     };
     run.timer = setTimeout(next, AUTO_MS());
   }
 
   // The match plays while at least one fan is watching it.
   function watching(id: number, count: number) {
+    fans.set(id, count);
     clearTimeout(leaving.get(id));
     leaving.delete(id);
     if (count > 0) {
@@ -52,8 +58,16 @@ export function autoPlay(step: (matchId: number) => Promise<boolean>) {
     }
   }
 
+  // Called when a new game begins.
+  function resume(id: number) {
+    if (paused.has(id)) return;
+    if (wanted.delete(id)) start(id);
+    else if (fans.get(id)) start(id, true);
+  }
+
   return {
     watching,
+    resume,
     isOn: (id: number) => running.has(id),
     adminStart: (id: number) => {
       paused.delete(id);
@@ -61,6 +75,7 @@ export function autoPlay(step: (matchId: number) => Promise<boolean>) {
     },
     adminStop: (id: number) => {
       paused.add(id);
+      wanted.delete(id);
       stop(id);
     },
     stopAll: () => {

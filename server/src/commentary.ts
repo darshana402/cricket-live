@@ -16,43 +16,107 @@ export function plainLine(b: Ball) {
   return `${who}: ${b.runsBat} run${b.runsBat > 1 ? 's' : ''} taken.`;
 }
 
-const RULES = `Write one short, lively line of cricket commentary (at most 20 words) about the single ball in the JSON.
-Use only what is in the JSON. Do not mention totals, scores, records, field positions, shot types or any number not in the JSON.`;
+const RULES = `For each cricket ball in the JSON write one short, lively line of commentary (at most 20 words).
+Use only that ball's data. Do not mention totals, scores, records, field positions, shot types or any number not in its data.
+Reply as JSON: {"lines":[{"seq":1,"line":"..."}]}, one entry per ball, keeping its seq.`;
 
-// Rejects a line that contains a number the ball data does not have.
+// Rejects a line that says something the ball data does not: another number, boundary or wicket.
 export function isSafeLine(line: string, ball: Ball) {
   const known = new Set([ball.runsBat, ball.extraRuns, ball.runsBat + ball.extraRuns].map(String));
-  return line.length > 0 && line.length <= 200 && (line.match(/\d+/g) ?? []).every((n) => known.has(n));
+  if (!line || line.length > 200 || !(line.match(/\d+/g) ?? []).every((n) => known.has(n))) return false;
+  // The data never says how a batter got out or where the ball went.
+  if (/\b(catch\w*|caught|lbw|stumped|run[- ]out|edges?d?|field\w*)\b/i.test(line)) return false;
+  if (ball.runsBat !== 6 && /\bsix\b/i.test(line)) return false;
+  if (ball.runsBat !== 4 && /\bfour\b/i.test(line)) return false;
+  return ball.wicket || !/\b(wicket|out!|bowled him|dismissed)/i.test(line);
 }
 
-async function write(ball: Ball) {
-  const data = {
-    bowler: ball.bowler, batter: ball.batter, runsOffBat: ball.runsBat,
-    extraRuns: ball.extraRuns, extraType: ball.extraType, wicket: ball.wicket,
-  };
-  const reply = await generateJson<{ line: string }>(RULES, JSON.stringify(data), {
-    type: 'OBJECT', properties: { line: { type: 'STRING' } }, required: ['line'],
+type Lines = { lines?: { seq: number; line: string }[] };
+
+// Commentary has its own provider (Groq), so it cannot use up the Gemini quota that
+// chat moderation and "Ask the match" need. Gemini is used only when there is no Groq key.
+async function askForLines(input: string): Promise<Lines | null> {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) {
+    return generateJson<Lines>(RULES, input, {
+      type: 'OBJECT',
+      properties: {
+        lines: {
+          type: 'ARRAY',
+          items: { type: 'OBJECT', properties: { seq: { type: 'INTEGER' }, line: { type: 'STRING' } }, required: ['seq', 'line'] },
+        },
+      },
+      required: ['lines'],
+    });
+  }
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
+        reasoning_effort: 'low',
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: RULES }, { role: 'user', content: input }],
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = (await res.json()) as any;
+    if (!res.ok) {
+      console.warn(`Commentary AI failed: ${res.status} ${data.error?.code ?? ''}`);
+      return null;
+    }
+    return JSON.parse(data.choices[0].message.content) as Lines;
+  } catch (error) {
+    console.warn(`Commentary AI unavailable: ${(error as Error).message}`);
+    return null;
+  }
+}
+
+async function save(matchId: number, seq: number, commentary: string) {
+  await pool.query('UPDATE balls SET commentary = $3 WHERE match_id = $1 AND seq = $2', [matchId, seq, commentary]);
+  broadcast(matchId, { type: 'commentary', seq, commentary });
+}
+
+// Every ball gets the ready-made line at once. AI lines replace them in groups, because
+// the free plan counts requests: one request covers a whole group.
+const BATCH = () => Number(process.env.COMMENTARY_BATCH) || 12;
+const IDLE_MS = () => Number(process.env.COMMENTARY_IDLE_MS) || 20_000; // send a part group when play pauses
+
+const groups = new Map<number, { balls: Ball[]; timer?: NodeJS.Timeout }>();
+let queue = Promise.resolve(); // database writes and AI requests happen in order
+
+const then = (task: () => Promise<unknown>) => {
+  queue = queue.then(task).then(
+    () => {},
+    (error) => console.warn(`Commentary not saved: ${(error as Error).message}`),
+  );
+};
+
+function flush(matchId: number) {
+  const group = groups.get(matchId);
+  if (!group) return;
+  clearTimeout(group.timer);
+  groups.delete(matchId);
+  then(async () => {
+    const data = group.balls.map((b) => ({
+      seq: b.seq, bowler: b.bowler, batter: b.batter, runsOffBat: b.runsBat,
+      extraRuns: b.extraRuns, extraType: b.extraType, wicket: b.wicket,
+    }));
+    const reply = await askForLines(JSON.stringify({ balls: data }));
+    for (const ball of group.balls) {
+      const line = String(reply?.lines?.find((l) => l.seq === ball.seq)?.line ?? '').replace(/\s+/g, ' ').trim();
+      if (isSafeLine(line, ball)) await save(matchId, ball.seq, line);
+    }
   });
-  const line = String(reply?.line ?? '').replace(/\s+/g, ' ').trim();
-  return isSafeLine(line, ball) ? line : plainLine(ball);
 }
-
-async function save(matchId: number, ball: Ball, commentary: string) {
-  await pool.query('UPDATE balls SET commentary = $3 WHERE match_id = $1 AND seq = $2', [matchId, ball.seq, commentary]);
-  broadcast(matchId, { type: 'commentary', seq: ball.seq, commentary });
-}
-
-// One AI request at a time, in the background. If balls arrive faster than the AI can
-// write, the extra ones get the ready-made line, which also saves the free quota.
-let queue = Promise.resolve();
-let waiting = 0;
 
 export function addCommentary(matchId: number, ball: Ball) {
-  const report = (error: unknown) => console.warn(`Commentary not saved: ${(error as Error).message}`);
-  if (waiting >= 3) return void save(matchId, ball, plainLine(ball)).catch(report);
-  waiting++;
-  queue = queue
-    .then(async () => save(matchId, ball, await write(ball)))
-    .catch(report)
-    .finally(() => void waiting--);
+  then(() => save(matchId, ball.seq, plainLine(ball)));
+  const group = groups.get(matchId) ?? { balls: [] };
+  groups.set(matchId, group);
+  group.balls.push(ball);
+  clearTimeout(group.timer);
+  if (group.balls.length >= BATCH()) flush(matchId);
+  else group.timer = setTimeout(() => flush(matchId), IDLE_MS()).unref();
 }

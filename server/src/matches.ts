@@ -2,8 +2,9 @@ import { Router, type Response } from 'express';
 import { requireAdmin } from './auth.js';
 import { autoPlay } from './auto.js';
 import { ballsOf, message } from './balls.js';
-import { type Ball, inningsScores, matchFinished, nextDelivery, type Outcome, randomOutcome } from './cricket.js';
+import { type Ball, inningsScores, matchFinished, nextDelivery, type Outcome, randomOutcome, resultOf } from './cricket.js';
 import { pool } from './db/pool.js';
+import { scheduleRestart } from './restart.js';
 import { askRouter } from './ask.js';
 import { chatRouter } from './chat.js';
 import { addCommentary } from './commentary.js';
@@ -22,7 +23,10 @@ export const matchesRouter = Router();
 matchesRouter.get('/', async (_req, res) => {
   const matches = (await pool.query<Match>(`${MATCH} ORDER BY id`)).rows;
   res.json({
-    matches: await Promise.all(matches.map(async (m) => ({ ...m, auto: auto.isOn(m.id), score: inningsScores(await ballsOf(pool, m.id)) }))),
+    matches: await Promise.all(matches.map(async (m) => {
+      const balls = await ballsOf(pool, m.id);
+      return { ...m, auto: auto.isOn(m.id), score: inningsScores(balls), result: resultOf(balls, m.teamA, m.teamB) };
+    })),
   });
 });
 
@@ -63,7 +67,7 @@ export async function bowl(id: number, outcome: Outcome) {
     }
     const next = nextDelivery(balls, [squadFor(match.teamA), squadFor(match.teamB)]);
     const ball: Ball = {
-      seq: (balls.at(-1)?.seq ?? 0) + 1,
+      seq: (balls.at(-1)?.seq ?? (await client.query('SELECT seq_base FROM matches WHERE id = $1', [id])).rows[0].seq_base) + 1,
       ...next,
       ...outcome,
       playerOut: outcome.wicket ? next.batter : null,
@@ -80,6 +84,7 @@ export async function bowl(id: number, outcome: Outcome) {
     await scoreOver(client, id, balls, ball);
     await client.query('UPDATE matches SET status = $2 WHERE id = $1', [id, matchFinished(balls) ? 'finished' : 'live']);
     await client.query('COMMIT');
+    if (matchFinished(balls)) restartLater(id);
     publish(id, ball); // only after the ball is saved
     addCommentary(id, ball); // runs in the background, never delays the feed
     return { status: 201 as const, ball: message(ball), score: inningsScores(balls), finished: matchFinished(balls) };
@@ -96,6 +101,17 @@ const auto = autoPlay(async (id) => {
   return result.status === 201 && !result.finished;
 });
 export const stopAutoPlay = auto.stopAll;
+
+// A finished match starts again after a minute.
+function restartLater(id: number) {
+  scheduleRestart(id, auto.resume);
+}
+
+// Matches that finished before the server restarted.
+export async function restartFinished() {
+  const { rows } = await pool.query<{ id: number }>("SELECT id FROM matches WHERE status = 'finished'");
+  rows.forEach((m) => restartLater(m.id));
+}
 onWatchers(auto.watching);
 
 matchesRouter.post('/:id/simulate', requireAdmin, async (req, res) => {
