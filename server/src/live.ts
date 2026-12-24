@@ -4,9 +4,16 @@ import { ballsOf, message } from './balls.js';
 import type { Ball } from './cricket.js';
 import { pool } from './db/pool.js';
 
-type Fan = { socket: WebSocket; matchId: number; last: number; busy: boolean; again: boolean; alive: boolean };
+type Fan = { socket: WebSocket; matchId: number; last: number; busy: boolean; again: boolean; alive: boolean; watching: boolean };
 
 const rooms = new Map<number, Set<Fan>>();
+
+// Told how many fans have a match open in the app, each time that number may change.
+let watchersChanged: (matchId: number, count: number) => void = () => {};
+export function onWatchers(listener: typeof watchersChanged) {
+  watchersChanged = listener;
+}
+const countWatchers = (matchId: number) => [...(rooms.get(matchId) ?? [])].filter((f) => f.watching).length;
 
 function send(fan: Fan, ball: Ball) {
   if (fan.socket.readyState !== WebSocket.OPEN) return;
@@ -49,15 +56,17 @@ export function attachLive(server: Server) {
     socket.on('error', () => socket.terminate());
     if (!/^[1-9]\d{0,8}$/.test(matchId) || !/^\d{1,9}$/.test(since)) return socket.close(1008, 'Bad request');
 
-    const fan: Fan = { socket, matchId: Number(matchId), last: Number(since), busy: false, again: false, alive: true };
+    const fan: Fan = { socket, matchId: Number(matchId), last: Number(since), busy: false, again: false, alive: true, watching: query.get('watch') === '1' };
     const room = rooms.get(fan.matchId) ?? new Set<Fan>();
     rooms.set(fan.matchId, room.add(fan));
     socket.on('pong', () => (fan.alive = true));
     socket.on('close', () => {
       room.delete(fan);
       if (!room.size) rooms.delete(fan.matchId);
+      if (fan.watching) watchersChanged(fan.matchId, countWatchers(fan.matchId));
     });
     void catchUp(fan);
+    if (fan.watching) watchersChanged(fan.matchId, countWatchers(fan.matchId));
   });
 
   // Drop connections that have silently died.

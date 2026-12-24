@@ -134,9 +134,18 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
     return { match: list.matches.find((m) => m.id === id) };
   }, [id, session.token]);
   const { data, error, reload } = useLoad(load, onExpired);
-  const { balls, chat, connected } = useLiveBalls(id);
+  const { balls, chat, auto: liveAuto, connected } = useLiveBalls(id, session.user.role === 'fan');
   const [busy, setBusy] = useState(false);
   const [simulateError, setSimulateError] = useState('');
+
+  async function toggleAuto(on: boolean) {
+    setSimulateError('');
+    try {
+      await api(`/matches/${id}/auto`, session.token, { on });
+    } catch (e) {
+      setSimulateError((e as Error).message);
+    }
+  }
 
   async function simulate() {
     setBusy(true);
@@ -180,6 +189,14 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
           </div>
           {needed > 0 && <p className="font-bold text-amber-300">{data.match.teamB} need {needed} to win</p>}
           {session.user.role === 'admin' && (
+            <div className="flex flex-wrap gap-2">
+            <button
+                className="rounded-lg bg-amber-300 px-4 py-2 font-bold text-amber-950 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50"
+                onClick={() => toggleAuto(!((liveAuto ?? data.match!.auto) && !matchFinished(balls)))}
+                disabled={matchFinished(balls)}
+              >
+                {(liveAuto ?? data.match!.auto) && !matchFinished(balls) ? 'Stop auto play' : 'Start auto play'}
+              </button>
             <button
               className="rounded-lg bg-amber-300 px-4 py-2 font-bold text-amber-950 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50"
               onClick={simulate}
@@ -187,6 +204,7 @@ export function MatchPage({ session, onExpired, id, onBack }: Props & { id: numb
             >
               Simulate next ball
             </button>
+            </div>
           )}
         </div>
       </section>

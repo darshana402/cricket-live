@@ -44,6 +44,7 @@ New accounts are fans. To make one an admin: `npm --prefix server run make-admin
 | `GET /api/matches` | Matches and scores |
 | `GET /api/matches/:id/balls?since=<seq>` | Balls after `seq` |
 | `POST /api/matches/:id/simulate` | Next ball (admin) |
+| `POST /api/matches/:id/auto` `{on}` | Start or stop a ball every 3 seconds (admin) |
 | `GET`, `POST /api/matches/:id/predictions` | Own predictions, make one (fan) |
 | `GET /api/matches/:id/leaderboard` | Points |
 | `GET`, `POST /api/matches/:id/chat` | Chat |
@@ -54,6 +55,7 @@ Live feed: `ws://localhost:4000/ws?matchId=<id>&since=<seq>` sends `ball`, `comm
 ## Choices made
 - Matches are 20 overs a side, with made-up teams and players.
 - The WebSocket needs no login.
+- A match plays a ball every 3 seconds while a fan has it open (`watch=1` on the WebSocket). An admin can stop it.
 - Admins cannot predict, because they control the balls.
 - The AI never calculates numbers: answers come from the database.
 - Without the AI, commentary uses ready-made lines and chat uses a word filter.

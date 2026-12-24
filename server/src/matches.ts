@@ -1,12 +1,13 @@
 import { Router, type Response } from 'express';
 import { requireAdmin } from './auth.js';
+import { autoPlay } from './auto.js';
 import { ballsOf, message } from './balls.js';
 import { type Ball, inningsScores, matchFinished, nextDelivery, type Outcome, randomOutcome } from './cricket.js';
 import { pool } from './db/pool.js';
 import { askRouter } from './ask.js';
 import { chatRouter } from './chat.js';
 import { addCommentary } from './commentary.js';
-import { publish } from './live.js';
+import { onWatchers, publish } from './live.js';
 import { predictionsRouter, scoreOver } from './predictions.js';
 import { squadFor } from './squads.js';
 
@@ -21,7 +22,7 @@ export const matchesRouter = Router();
 matchesRouter.get('/', async (_req, res) => {
   const matches = (await pool.query<Match>(`${MATCH} ORDER BY id`)).rows;
   res.json({
-    matches: await Promise.all(matches.map(async (m) => ({ ...m, score: inningsScores(await ballsOf(pool, m.id)) }))),
+    matches: await Promise.all(matches.map(async (m) => ({ ...m, auto: auto.isOn(m.id), score: inningsScores(await ballsOf(pool, m.id)) }))),
   });
 });
 
@@ -44,11 +45,8 @@ function chosenOutcome(body: Record<string, unknown> = {}): Outcome | null {
   return { runsBat, extraType: extraType as Outcome['extraType'], extraRuns: extraType ? 1 : 0, wicket };
 }
 
-matchesRouter.post('/:id/simulate', requireAdmin, async (req, res) => {
-  const id = matchId(req.params.id);
-  const outcome = chosenOutcome(req.body);
-  if (!outcome) return res.status(400).json({ error: 'That ball is not possible' });
-
+// Saves one ball, scores predictions and tells everyone watching.
+export async function bowl(id: number, outcome: Outcome) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -56,12 +54,12 @@ matchesRouter.post('/:id/simulate', requireAdmin, async (req, res) => {
     const match = (await client.query<Match>(`${MATCH} WHERE id = $1 FOR UPDATE`, [id])).rows[0];
     if (!match) {
       await client.query('ROLLBACK');
-      return notFound(res);
+      return { status: 404 as const, error: 'Match not found' };
     }
     const balls = await ballsOf(client, id);
     if (match.status === 'finished' || matchFinished(balls)) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Match is finished' });
+      return { status: 409 as const, error: 'Match is finished' };
     }
     const next = nextDelivery(balls, [squadFor(match.teamA), squadFor(match.teamB)]);
     const ball: Ball = {
@@ -84,13 +82,40 @@ matchesRouter.post('/:id/simulate', requireAdmin, async (req, res) => {
     await client.query('COMMIT');
     publish(id, ball); // only after the ball is saved
     addCommentary(id, ball); // runs in the background, never delays the feed
-    res.status(201).json({ ball: message(ball), score: inningsScores(balls) });
+    return { status: 201 as const, ball: message(ball), score: inningsScores(balls), finished: matchFinished(balls) };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+}
+
+const auto = autoPlay(async (id) => {
+  const result = await bowl(id, randomOutcome());
+  return result.status === 201 && !result.finished;
+});
+export const stopAutoPlay = auto.stopAll;
+onWatchers(auto.watching);
+
+matchesRouter.post('/:id/simulate', requireAdmin, async (req, res) => {
+  const outcome = chosenOutcome(req.body);
+  if (!outcome) return res.status(400).json({ error: 'That ball is not possible' });
+  const { status, ...result } = await bowl(matchId(req.params.id), outcome);
+  res.status(status).json(result);
+});
+
+// Start or stop a ball every few seconds: {"on": true} or {"on": false}
+matchesRouter.post('/:id/auto', requireAdmin, async (req, res) => {
+  const id = matchId(req.params.id);
+  const on = req.body?.on;
+  if (typeof on !== 'boolean') return res.status(400).json({ error: 'Send {"on": true} or {"on": false}' });
+  const match = (await pool.query<Match>(`${MATCH} WHERE id = $1`, [id])).rows[0];
+  if (!match) return notFound(res);
+  if (on && match.status === 'finished') return res.status(409).json({ error: 'Match is finished' });
+  if (on) auto.adminStart(id);
+  else auto.adminStop(id);
+  res.json({ auto: auto.isOn(id) });
 });
 
 matchesRouter.use(

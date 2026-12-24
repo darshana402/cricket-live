@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { Ball, ChatMessage } from './api';
 
 // Keeps one match's balls up to date. After a dropped connection it asks only for what it missed.
-export function useLiveBalls(matchId: number) {
+// `watch` is true for fans: the match plays while one of them has it open.
+export function useLiveBalls(matchId: number, watch: boolean) {
+  const [auto, setAuto] = useState<boolean>(); // unknown until the server says
   const [balls, setBalls] = useState<Ball[]>([]);
   const [connected, setConnected] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>([]);
@@ -14,17 +16,19 @@ export function useLiveBalls(matchId: number) {
     let timer: number | undefined;
     let socket: WebSocket;
     setBalls([]);
+    setAuto(undefined);
     setChat([]);
 
     const open = () => {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${matchId}&since=${last}`);
+      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${matchId}&since=${last}${watch ? '&watch=1' : ''}`);
       socket.onopen = () => {
         attempts = 0;
         setConnected(true);
       };
       socket.onmessage = (event) => {
         const data = JSON.parse(event.data);
+        if (data.type === 'auto') return setAuto(data.on);
         if (data.type === 'chat') return setChat((old) => [...old, data]);
         if (data.type === 'commentary')
           return setBalls((old) => old.map((b) => (b.seq === data.seq ? { ...b, commentary: data.commentary } : b)));
@@ -46,7 +50,7 @@ export function useLiveBalls(matchId: number) {
       window.clearTimeout(timer);
       socket.close();
     };
-  }, [matchId]);
+  }, [matchId, watch]);
 
-  return { balls, chat, connected };
+  return { balls, chat, auto, connected };
 }
