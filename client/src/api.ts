@@ -1,7 +1,8 @@
 export type User = { id: number; email: string; name: string; role: 'fan' | 'admin' };
 export type Session = { token: string; user: User };
 export type Score = { innings: number; runs: number; wickets: number; overs: string; runRate: number };
-export type Match = { id: number; teamA: string; teamB: string; status: string; auto: boolean; result: string | null; score: Score[] };
+export type Players = { striker: string; nonStriker: string; bowler: string };
+export type Match = { id: number | 'demo'; teamA: string; teamB: string; status: string; auto: boolean; result: string | null; score: Score[]; players?: Players | null };
 export type Ball = {
   seq: number;
   innings: number;

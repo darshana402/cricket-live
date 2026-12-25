@@ -7,7 +7,7 @@ type Run = { timer?: NodeJS.Timeout; byFans: boolean };
 
 // Calls `step` again and again for each running match. The next ball is only timed after
 // the last one is saved, so a slow database can never make two run at once.
-export function autoPlay(step: (matchId: number) => Promise<boolean>) {
+export function autoPlay(step: (matchId: number) => Promise<boolean>, delay: (matchId: number) => number = AUTO_MS) {
   const running = new Map<number, Run>();
   const paused = new Set<number>(); // an admin pressed Stop, so fans do not restart it
   const leaving = new Map<number, NodeJS.Timeout>();
@@ -37,13 +37,13 @@ export function autoPlay(step: (matchId: number) => Promise<boolean>) {
         return false;
       });
       if (running.get(id) !== run) return; // stopped while this ball was being saved
-      if (more) run.timer = setTimeout(next, AUTO_MS());
+      if (more) run.timer = setTimeout(next, delay(id));
       else {
         if (!run.byFans) wanted.add(id);
         stop(id);
       }
     };
-    run.timer = setTimeout(next, AUTO_MS());
+    run.timer = setTimeout(next, delay(id));
   }
 
   // The match plays while at least one fan is watching it.

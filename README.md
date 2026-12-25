@@ -52,8 +52,17 @@ New accounts are fans. To make one an admin: `npm --prefix server run make-admin
 
 Live feed: `ws://localhost:4000/ws?matchId=<id>&since=<seq>` sends `ball`, `commentary` and `chat` messages.
 
+The primary demo match is available as `demo`. Its REST and WebSocket routes accept `demo`,
+for example `GET /api/matches/demo/balls?since=0` and
+`ws://localhost:4000/ws?matchId=demo&since=0`. It bowls a ball every 2.5 seconds, forever, and an admin cannot stop it. The server starts this match automatically
+and starts a new game straight after a finished one.
+
+## Extras
+- Ask by voice (Chrome, Edge, Safari): tap the microphone; the answer is also read aloud. The browser turns speech into text, and some browsers send the audio to their maker to do it.
+- A client that reconnects after a new game has started still gets the old game's missed balls (up to 2000).
+
 ## Choices made
-- Matches are 20 overs a side, with made-up teams and players.
+- Matches are 20 overs a side. Player names are real (from each team's latest announced T20I squad, December 2026); the matches are simulated.
 - The WebSocket needs no login.
 - A match plays a ball every 3 seconds while a fan has it open (`watch=1` on the WebSocket). An admin can stop it.
 - A finished match shows the winner and starts again after 1 minute. The chat is cleared too. Earlier games are kept in `past_balls`, `past_predictions` and `past_chat_messages`.
@@ -69,4 +78,4 @@ Live feed: `ws://localhost:4000/ws?matchId=<id>&since=<seq>` sends `ball`, `comm
 `render.yaml` sets up one web service and one PostgreSQL database on Render. Set `GEMINI_API_KEY` in the Render dashboard.
 
 ## AI providers
-Groq writes ball commentary, 12 balls per request. Gemini moderates chat and reads questions. Set `GROQ_API_KEY` and `GEMINI_API_KEY`.
+Groq is preferred for ball commentary (12 balls per request), with Gemini as a fallback if Groq is unavailable. The `demo` match uses Groq only, so it cannot use up the Gemini quota. Gemini also moderates chat and interprets questions. Set `GROQ_API_KEY` and `GEMINI_API_KEY`.

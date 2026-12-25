@@ -1,15 +1,15 @@
 // The only file that talks to the AI provider.
-export async function generateJson<T>(instructions: string, input: string, schema: object): Promise<T | null> {
+export async function generateJson<T>(instructions: string, input: string, schema: object, timeoutMs = 4000): Promise<T | null> {
   // If the first model is busy or slow, try a second one.
   const models = [process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   for (const model of models) {
-    const result = await ask<T>(model, instructions, input, schema);
+    const result = await ask<T>(model, instructions, input, schema, timeoutMs);
     if (result !== null) return result;
   }
   return null; // callers must work without the AI
 }
 
-async function ask<T>(model: string, instructions: string, input: string, schema: object): Promise<T | null> {
+async function ask<T>(model: string, instructions: string, input: string, schema: object, timeoutMs: number): Promise<T | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
   try {
@@ -21,7 +21,7 @@ async function ask<T>(model: string, instructions: string, input: string, schema
         contents: [{ role: 'user', parts: [{ text: input }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
       }),
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const data = (await res.json()) as any;
     if (!res.ok) {

@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Session } from './api';
-import { button, card, ErrorBox } from './ui';
+import { TabCard, type Tab } from './TabCard';
+import { button, ErrorBox } from './ui';
 import { BUCKETS, type Bucket, type OverId } from '../../server/src/cricket';
 
 type Mine = OverId & { bucket: Bucket; points: number | null };
 type Row = { rank: number; userId: number; name: string; points: number };
 type Data = { open: OverId | null; predictions: Mine[]; leaderboard: Row[] };
 
+const HEAD = 'bg-slate-50 text-xs uppercase tracking-wider text-slate-500';
+const CELL = 'px-2 py-2';
+
 const label = (o: OverId) => `over ${o.over}${o.innings === 2 ? ' (2nd innings)' : ''}`;
 
 // `changed` is different whenever an over starts or ends, which is when this data changes.
 export function Predictions({ session, id, changed, onExpired }: {
-  session: Session; id: number; changed: string; onExpired: () => void;
+  session: Session; id: number | 'demo'; changed: string; onExpired: () => void;
 }) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState('');
@@ -49,60 +53,85 @@ export function Predictions({ session, id, changed, onExpired }: {
   if (!data) return error ? <ErrorBox message={error} onRetry={reload} /> : <p role="status">Loading predictions…</p>;
 
   const chosen = data.predictions.find((p) => p.innings === data.open?.innings && p.over === data.open?.over);
-  const past = data.predictions.filter((p) => p !== chosen).slice(0, 5);
+  const past = data.predictions.filter((p) => p !== chosen).slice(0, 8);
 
-  return (
+  const predictPanel = (
     <>
-      {fan && (
-        <section className={card}>
-          <h3 className="mb-2 text-lg font-bold">🎯 Predict the runs</h3>
-          {error && <ErrorBox message={error} />}
-          {!data.open ? (
-            <p className="text-slate-600">No more overs to predict.</p>
-          ) : chosen ? (
-            <p role="status">Your prediction for {label(data.open)}: <strong>{chosen.bucket}</strong> runs.</p>
-          ) : (
-            <>
-              <p className="mb-2">How many runs in {label(data.open)}?</p>
-              <div className="flex gap-2">
-                {BUCKETS.map((b) => (
-                  <button key={b} className={`${button} flex-1`} disabled={busy} onClick={() => predict(b)}>
-                    {b}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {past.length > 0 && (
-            <ul className="mt-3 text-sm text-slate-600">
-              {past.map((p) => (
-                <li key={`${p.innings}-${p.over}`}>
-                  {label(p)}: {p.bucket} → {p.points === null ? 'waiting' : `${p.points} points`}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {error && <ErrorBox message={error} />}
+      {!data.open ? (
+        <p className="text-slate-600">No more overs to predict.</p>
+      ) : chosen ? (
+        <p role="status" className="rounded-xl bg-emerald-50 p-3">
+          Your prediction for {label(data.open)}: <strong>{chosen.bucket}</strong> runs.
+        </p>
+      ) : (
+        <>
+          <p className="mb-2">How many runs in {label(data.open)}?</p>
+          <div className="flex gap-2">
+            {BUCKETS.map((b) => (
+              <button key={b} className={`${button} flex-1`} disabled={busy} onClick={() => predict(b)}>
+                {b}
+              </button>
+            ))}
+          </div>
+        </>
       )}
-      <section className={card}>
-        <h3 className="mb-2 text-lg font-bold">🏆 Leaderboard</h3>
-        {!data.leaderboard.length ? (
-          <p className="text-slate-600">No predictions yet.</p>
-        ) : (
-          <table className="w-full text-left">
-            <thead className="text-sm text-slate-500">
-              <tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col" className="text-right">Points</th></tr>
-            </thead>
-            <tbody>
-              {data.leaderboard.map((r) => (
-                <tr key={r.userId} className={`border-t border-slate-100 ${r.userId === session.user.id ? 'bg-amber-100 font-bold' : ''}`}>
-                  <td className="py-2">{['🥇', '🥈', '🥉'][r.rank - 1] ?? r.rank}</td><td>{r.name}</td><td className="text-right">{r.points}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <table className="mt-4 w-full text-left text-sm">
+        <caption className="mb-2 text-left font-bold text-slate-900">Your predictions</caption>
+        <thead className={HEAD}>
+          <tr>
+            <th scope="col" className={CELL}>Over</th>
+            <th scope="col" className={CELL}>Innings</th>
+            <th scope="col" className={CELL}>Your pick</th>
+            <th scope="col" className={`${CELL} text-right`}>Points</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(chosen ? [chosen, ...past] : past).map((p) => (
+            <tr key={`${p.innings}-${p.over}`} className="border-t border-slate-100">
+              <td className={CELL}>{p.over}</td>
+              <td className={CELL}>{p.innings === 1 ? '1st' : '2nd'}</td>
+              <td className={`${CELL} font-bold`}>{p.bucket}</td>
+              <td className={`${CELL} text-right`}>
+                {p.points === null ? <span className="text-slate-500">Waiting</span> : <strong>{p.points}</strong>}
+              </td>
+            </tr>
+          ))}
+          {!chosen && !past.length && (
+            <tr className="border-t border-slate-100">
+              <td colSpan={4} className={`${CELL} text-slate-600`}>You have not predicted an over yet.</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </>
   );
+
+  const board = !data.leaderboard.length ? (
+    <p className="text-slate-600">No predictions yet.</p>
+  ) : (
+    <table className="w-full text-left text-sm">
+      <caption className="sr-only">Leaderboard</caption>
+      <thead className={HEAD}>
+        <tr>
+          <th scope="col" className={CELL}>Rank</th>
+          <th scope="col" className={CELL}>Name</th>
+          <th scope="col" className={`${CELL} text-right`}>Points</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.leaderboard.map((r) => (
+          <tr key={r.userId} className={`border-t border-slate-100 ${r.userId === session.user.id ? 'bg-amber-100 font-bold' : ''}`}>
+            <td className={CELL}>{['🥇', '🥈', '🥉'][r.rank - 1] ?? r.rank}</td>
+            <td className={`${CELL} break-all`}>{r.name}</td>
+            <td className={`${CELL} text-right`}>{r.points}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
+  const tabs: Tab[] = [{ key: 'board', icon: '🏆', label: 'Leaderboard', content: () => board }];
+  if (fan) tabs.unshift({ key: 'predict', icon: '🎯', label: 'Predict', content: () => predictPanel });
+  return <TabCard name="Predictions and leaderboard" tabs={tabs} className="max-h-[23rem] shrink-0" />;
 }

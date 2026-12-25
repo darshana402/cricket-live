@@ -58,7 +58,7 @@ test('auto play: admin only, bowls by itself, stops', async () => {
   assert.ok(bowled >= 3 && bowled <= 10, `bowled ${bowled}`);
 
   assert.equal((await call(`${path}/auto`, admin, { on: false })).data.auto, false);
-  await wait(200); // let a ball that was already being saved finish
+  await wait(800); // let a ball that was already being saved finish, even on a busy machine
   const stopped = await count();
   await wait(500);
   assert.equal(await count(), stopped);

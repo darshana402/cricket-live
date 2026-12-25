@@ -4,7 +4,7 @@ import { app } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
 import { attachLive } from '../src/live.js';
 
-// Tests use only the word filter: no AI calls, no quota used. (Set after .env has loaded.)
+// Moderation provider responses are stubbed below; tests never use AI quota.
 process.env.GEMINI_API_KEY = '';
 
 const server = app.listen(0);
@@ -60,6 +60,34 @@ test('chat: realtime, moderation and rate limit', async () => {
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(got.length, 5);
   assert.ok(got.every((m) => m.type === 'chat' && m.name && !m.text.includes('bastard')));
+  assert.equal((await call(path, b)).data.messages.length, 5);
+
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = 'test-key';
+  try {
+    globalThis.fetch = async (input, init) => {
+      if (String(input).startsWith('https://generativelanguage.googleapis.com/')) {
+        return new Response(JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '{"block":true}' }] } }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return originalFetch(input, init);
+    };
+    assert.equal((await call(path, b, { text: 'That umpire is a jerk' })).status, 422);
+
+    globalThis.fetch = async (input, init) => {
+      if (String(input).startsWith('https://generativelanguage.googleapis.com/')) {
+        return new Response('Unavailable', { status: 503 });
+      }
+      return originalFetch(input, init);
+    };
+    assert.equal((await call(path, b, { text: 'Maybe that was a poor decision' })).status, 503);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.GEMINI_API_KEY = originalKey;
+  }
+
   assert.equal((await call(path, b)).data.messages.length, 5);
   socket.close();
 });

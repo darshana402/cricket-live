@@ -33,22 +33,35 @@ export function isSafeLine(line: string, ball: Ball) {
 
 type Lines = { lines?: { seq: number; line: string }[] };
 
-// Commentary has its own provider (Groq), so it cannot use up the Gemini quota that
-// chat moderation and "Ask the match" need. Gemini is used only when there is no Groq key.
-async function askForLines(input: string): Promise<Lines | null> {
+const LINE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    lines: {
+      type: 'ARRAY',
+      items: { type: 'OBJECT', properties: { seq: { type: 'INTEGER' }, line: { type: 'STRING' } }, required: ['seq', 'line'] },
+    },
+  },
+  required: ['lines'],
+};
+
+function hasLines(value: unknown, seqs: number[]): value is Lines {
+  if (!value || typeof value !== 'object' || !Array.isArray((value as Lines).lines)) return false;
+  const lines = (value as Lines).lines!;
+  return seqs.every((seq) => lines.some((entry) =>
+    entry && entry.seq === seq && typeof entry.line === 'string' && entry.line.trim().length > 0,
+  ));
+}
+
+async function askGemini(input: string): Promise<Lines | null> {
+  return generateJson<Lines>(RULES, input, LINE_SCHEMA);
+}
+
+// Commentary prefers Groq, then falls back to Gemini if Groq fails or returns incomplete output.
+async function askForLines(input: string, seqs: number[], gemini: boolean): Promise<Lines | null> {
+  const fallback = async () => (gemini ? askGemini(input) : null);
   const key = process.env.GROQ_API_KEY;
-  if (!key) {
-    return generateJson<Lines>(RULES, input, {
-      type: 'OBJECT',
-      properties: {
-        lines: {
-          type: 'ARRAY',
-          items: { type: 'OBJECT', properties: { seq: { type: 'INTEGER' }, line: { type: 'STRING' } }, required: ['seq', 'line'] },
-        },
-      },
-      required: ['lines'],
-    });
-  }
+  if (!key) return fallback();
+
   try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -64,13 +77,15 @@ async function askForLines(input: string): Promise<Lines | null> {
     const data = (await res.json()) as any;
     if (!res.ok) {
       console.warn(`Commentary AI failed: ${res.status} ${data.error?.code ?? ''}`);
-      return null;
+    } else {
+      const reply = JSON.parse(data.choices[0].message.content) as unknown;
+      if (hasLines(reply, seqs)) return reply;
+      console.warn('Commentary AI returned incomplete output');
     }
-    return JSON.parse(data.choices[0].message.content) as Lines;
   } catch (error) {
     console.warn(`Commentary AI unavailable: ${(error as Error).message}`);
-    return null;
   }
+  return fallback();
 }
 
 async function save(matchId: number, seq: number, commentary: string) {
@@ -83,7 +98,7 @@ async function save(matchId: number, seq: number, commentary: string) {
 const BATCH = () => Number(process.env.COMMENTARY_BATCH) || 12;
 const IDLE_MS = () => Number(process.env.COMMENTARY_IDLE_MS) || 20_000; // send a part group when play pauses
 
-const groups = new Map<number, { balls: Ball[]; timer?: NodeJS.Timeout }>();
+const groups = new Map<number, { balls: Ball[]; gemini: boolean; timer?: NodeJS.Timeout }>();
 let queue = Promise.resolve(); // database writes and AI requests happen in order
 
 const then = (task: () => Promise<unknown>) => {
@@ -103,7 +118,7 @@ function flush(matchId: number) {
       seq: b.seq, bowler: b.bowler, batter: b.batter, runsOffBat: b.runsBat,
       extraRuns: b.extraRuns, extraType: b.extraType, wicket: b.wicket,
     }));
-    const reply = await askForLines(JSON.stringify({ balls: data }));
+    const reply = await askForLines(JSON.stringify({ balls: data }), group.balls.map((b) => b.seq), group.gemini);
     for (const ball of group.balls) {
       const line = String(reply?.lines?.find((l) => l.seq === ball.seq)?.line ?? '').replace(/\s+/g, ' ').trim();
       if (isSafeLine(line, ball)) await save(matchId, ball.seq, line);
@@ -111,9 +126,12 @@ function flush(matchId: number) {
   });
 }
 
-export function addCommentary(matchId: number, ball: Ball) {
+// `ai` false: ready-made line only. `gemini` false: never spend the Gemini quota, which chat and Ask need.
+export function addCommentary(matchId: number, ball: Ball, { ai = true, gemini = true } = {}) {
   then(() => save(matchId, ball.seq, plainLine(ball)));
-  const group = groups.get(matchId) ?? { balls: [] };
+  // Extras keep the ready-made line: the AI tends to give those runs to the batter.
+  if (!ai || ball.extraType) return;
+  const group = groups.get(matchId) ?? { balls: [], gemini };
   groups.set(matchId, group);
   group.balls.push(ball);
   clearTimeout(group.timer);

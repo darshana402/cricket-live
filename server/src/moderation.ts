@@ -12,12 +12,17 @@ Block it if it insults, harasses or threatens a person, is hate speech, is sexua
 Allow ordinary cricket talk, including strong sporting slang such as "what a killer yorker" or "that bowler got smashed",
 and fair criticism such as "terrible shot".`;
 
-export async function isAbusive(text: string) {
-  if (BLOCKED.test(text) || AIMED.test(text)) return true;
+export type ModerationResult = 'allow' | 'block' | 'unavailable';
+
+export async function moderate(text: string): Promise<ModerationResult> {
+  if (BLOCKED.test(text) || AIMED.test(text)) return 'block';
+  if (!process.env.GEMINI_API_KEY) return 'allow';
+
   const verdict = await generateJson<{ block: boolean }>(RULES, JSON.stringify(text), {
     type: 'OBJECT',
     properties: { block: { type: 'BOOLEAN' } },
     required: ['block'],
   });
-  return verdict?.block === true;
+  if (typeof verdict?.block !== 'boolean') return 'unavailable';
+  return verdict.block ? 'block' : 'allow';
 }

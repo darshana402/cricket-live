@@ -35,27 +35,33 @@ export function Auth({ onLogin }: { onLogin: (session: Session) => void }) {
   );
 
   return (
-    <div className="grid gap-4 lg:flex-1 lg:grid-cols-[1.4fr_1fr]">
-      <section className="bg-stadium flex flex-col justify-center gap-6 rounded-2xl p-8 text-white">
-        <p className="text-4xl font-black leading-tight sm:text-5xl">
+    <div className="grid items-stretch gap-5 lg:min-h-[620px] lg:grid-cols-[1.45fr_0.55fr]">
+      <section className="bg-stadium soft-grid relative isolate flex min-h-[360px] flex-col justify-end overflow-hidden rounded-[28px] p-6 text-white shadow-xl shadow-emerald-950/10 sm:p-10 lg:min-h-full">
+        <div className="absolute right-[-7%] top-[-20%] size-72 rounded-full border-[44px] border-white/[0.04]" />
+        <div className="absolute right-12 top-12 hidden size-24 rotate-12 rounded-full border border-amber-300/20 lg:block" />
+        <p className="relative mb-8 max-w-xl text-5xl font-black leading-[0.95] tracking-[-0.055em] sm:text-6xl lg:text-[72px]">
           Every ball.<br /><span className="text-amber-300">Every roar.</span>
         </p>
-        <ul className="grid gap-3 sm:grid-cols-3">
+        <ul className="relative grid gap-3 sm:grid-cols-3">
           {[
-            ['🏏', 'Live score', 'Updates ball by ball.'],
-            ['🎯', 'Predict', 'Guess the runs in an over and climb the leaderboard.'],
-            ['💬', 'Chat and ask', 'Talk with fans and ask about the match.'],
+            ['01', 'Live score', 'Every delivery, instantly.'],
+            ['02', 'Predict', 'Climb the fan leaderboard.'],
+            ['03', 'Join in', 'Chat and ask the match.'],
           ].map(([icon, title, text]) => (
-            <li key={title} className="rounded-xl bg-white/10 p-4">
-              <span aria-hidden="true" className="text-2xl">{icon}</span>
-              <p className="mt-2 font-bold">{title}</p>
-              <p className="text-sm text-emerald-100">{text}</p>
+            <li key={title} className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur-sm">
+              <span aria-hidden="true" className="text-xs font-black tracking-[0.2em] text-amber-300">{icon}</span>
+              <p className="mt-3 font-bold">{title}</p>
+              <p className="mt-1 text-sm leading-5 text-emerald-100/80">{text}</p>
             </li>
           ))}
         </ul>
       </section>
-      <form onSubmit={submit} className={`${card} flex flex-col justify-center gap-3`}>
-      <h2 className="text-lg font-semibold">{signup ? 'Create account' : 'Log in'}</h2>
+      <form onSubmit={submit} className={`${card} flex min-h-[440px] flex-col justify-center gap-4 p-6 sm:p-8`}>
+      <div>
+        <p className="mb-2 text-xs font-black uppercase tracking-[0.18em] text-emerald-700">Fan centre</p>
+        <h2 className="text-3xl font-black tracking-tight text-slate-950">{signup ? 'Join the match' : 'Welcome back'}</h2>
+        <p className="mt-2 text-sm text-slate-500">{signup ? 'Create a fan profile in seconds.' : 'Log in to follow every moment.'}</p>
+      </div>
       {signup && field('Name', 'name', 'text', 'name')}
       {field('Email', 'email', 'email', 'email')}
       {field('Password', 'password', 'password', signup ? 'new-password' : 'current-password')}

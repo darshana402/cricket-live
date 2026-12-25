@@ -9,11 +9,19 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS matches (
   id         SERIAL PRIMARY KEY,
+  slug       TEXT UNIQUE,
   team_a     TEXT NOT NULL,
   team_b     TEXT NOT NULL,
   status     TEXT NOT NULL DEFAULT 'live' CHECK (status IN ('upcoming', 'live', 'finished')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A removed match is hidden everywhere. Its history is kept, so it can be brought back.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS removed BOOLEAN NOT NULL DEFAULT false;
+
+-- Existing databases may not have the slug column yet.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS slug TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS matches_slug_key ON matches(slug) WHERE slug IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS balls (
   id         SERIAL PRIMARY KEY,
@@ -62,6 +70,8 @@ CREATE TABLE IF NOT EXISTS past_balls (
   archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
 );
+-- Read when a client reconnects after a restart.
+CREATE INDEX IF NOT EXISTS past_balls_match_seq ON past_balls (match_id, seq);
 CREATE TABLE IF NOT EXISTS past_predictions (
   LIKE predictions,
   archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),

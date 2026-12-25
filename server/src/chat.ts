@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pool } from './db/pool.js';
 import { broadcast } from './live.js';
-import { isAbusive } from './moderation.js';
+import { moderate } from './moderation.js';
 
 const LIMIT = 5;
 const WINDOW_MS = 10_000;
@@ -40,7 +40,11 @@ chatRouter.post('/chat', async (req, res) => {
   if (!text || text.length > 300) return res.status(400).json({ error: 'Message must be 1-300 characters' });
   if (!(await matchExists(matchId))) return res.status(404).json({ error: 'Match not found' });
   if (!allow(user.id)) return res.status(429).json({ error: 'Too fast. You can send 5 messages per 10 seconds.' });
-  if (await isAbusive(text)) return res.status(422).json({ error: 'Message blocked: please keep the chat friendly.' });
+  const moderation = await moderate(text);
+  if (moderation === 'block') return res.status(422).json({ error: 'Message blocked: please keep the chat friendly.' });
+  if (moderation === 'unavailable') {
+    return res.status(503).json({ error: 'Chat moderation is temporarily unavailable. Please try again.' });
+  }
 
   const result = await pool.query(
     `WITH c AS (INSERT INTO chat_messages (match_id, user_id, text) VALUES ($1, $2, $3) RETURNING *)

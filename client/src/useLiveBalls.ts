@@ -3,7 +3,7 @@ import type { Ball, ChatMessage } from './api';
 
 // Keeps one match's balls up to date. After a dropped connection it asks only for what it missed.
 // `watch` is true for fans: the match plays while one of them has it open.
-export function useLiveBalls(matchId: number, watch: boolean) {
+export function useLiveBalls(matchId: number | 'demo', watch: boolean) {
   const [auto, setAuto] = useState<boolean>(); // unknown until the server says
   const [balls, setBalls] = useState<Ball[]>([]);
   const [connected, setConnected] = useState(false);

@@ -1,9 +1,9 @@
-export const card = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-emerald-900/10';
+export const card = 'surface-card rounded-2xl p-4 sm:p-5';
 export const input =
-  'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-700';
+  'w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10';
 export const button =
-  'rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-50';
-export const link = 'rounded font-medium text-emerald-800 underline focus-visible:outline-2 focus-visible:outline-emerald-700';
+  'rounded-xl bg-[#14532d] px-4 py-2.5 font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-[#166534] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:translate-y-0 disabled:opacity-50';
+export const link = 'rounded-lg px-1 font-bold text-emerald-800 underline decoration-emerald-800/20 underline-offset-4 focus-visible:outline-2 focus-visible:outline-emerald-700';
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (

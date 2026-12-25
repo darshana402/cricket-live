@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, type ChatMessage, type Session } from './api';
-import { button, card, ErrorBox, input } from './ui';
+import { button, ErrorBox, input } from './ui';
 
-export function Chat({ session, id, live, connected, onExpired }: {
-  session: Session; id: number; live: ChatMessage[]; connected: boolean; onExpired: () => void;
+export function Chat({ session, id, live, connected, visible, onExpired }: {
+  session: Session; id: number | 'demo'; live: ChatMessage[]; connected: boolean; visible: boolean; onExpired: () => void;
 }) {
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -22,7 +22,7 @@ export function Chat({ session, id, live, connected, onExpired }: {
 
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, visible]); // a hidden list cannot scroll, so again when it is shown
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -41,9 +41,8 @@ export function Chat({ session, id, live, connected, onExpired }: {
   }
 
   return (
-    <section className={card}>
-      <h3 className="mb-2 text-lg font-bold">💬 Fan chat</h3>
-      <ul ref={list} role="log" aria-label="Chat messages" tabIndex={0} className="mb-2 h-64 space-y-2 overflow-y-auto rounded-xl bg-emerald-50 p-3 text-sm">
+    <>
+      <ul ref={list} role="log" aria-label="Chat messages" tabIndex={0} className="mb-3 h-72 space-y-2 md:h-auto md:min-h-0 md:flex-1 overflow-y-auto rounded-2xl border border-slate-100 bg-slate-50 p-3 text-sm">
         {!messages.length && <li className="text-slate-600">No messages yet. Say hello!</li>}
         {messages.map((m) => (
           <li key={m.id} className={`w-fit max-w-[85%] rounded-xl px-3 py-1.5 break-words ${m.userId === session.user.id ? 'ml-auto bg-emerald-200' : 'bg-white'}`}>
@@ -63,6 +62,6 @@ export function Chat({ session, id, live, connected, onExpired }: {
         />
         <button className={button} disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
       </form>
-    </section>
+    </>
   );
 }

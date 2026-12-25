@@ -76,6 +76,7 @@ export function nextDelivery(balls: Ball[], squads: [string[], string[]]) {
     over,
     ball: (legal % 6) + 1,
     batter: batting[striker]!,
+    nonStriker: batting[other]!,
     bowler: bowling[(over - 1) % bowling.length]!,
   };
 }

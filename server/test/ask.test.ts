@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { answer, REFUSAL, simpleQuery } from '../src/ask.js';
 import { isSafeLine, plainLine } from '../src/commentary.js';
@@ -23,7 +24,30 @@ test('answers are calculated from the balls', async () => {
   assert.equal(answer({ intent: 'unsupported' }, teams, balls), REFUSAL);
   // Questions with extra conditions are not guessed at.
   assert.equal(simpleQuery('Who is the top scorer in the last world cup?'), null);
+  assert.equal(simpleQuery('Who scored the most runs in over 2?'), null); // goes to the AI
+  assert.equal(simpleQuery('How many runs in the last over?'), null); // goes to the AI
   await pool.end();
+});
+
+test('every suggested question is understood without the AI', () => {
+  const suggested = readFileSync(new URL('../../client/src/Ask.tsx', import.meta.url), 'utf8')
+    .split('const SUGGESTED = [')[1]!.split('];')[0]!
+    .split('\n')
+    .map((l) => l.trim().slice(1, -2))
+    .filter(Boolean);
+  assert.equal(suggested.length, 14);
+  for (const question of suggested) {
+    const query = simpleQuery(question);
+    assert.ok(query, question);
+    assert.ok(answer(query, teams, balls) !== REFUSAL, question);
+  }
+});
+
+test('newer answers come from the balls too', () => {
+  assert.equal(ask('Who was the last wicket?'), 'Last wicket: Raj, in over 1 off Bo. Raj has 1 run from 2 balls.');
+  assert.equal(ask('What is the partnership?'), 'The current Reds partnership is 0 runs from 0 balls.');
+  assert.equal(ask('How many dot balls?'), 'Reds: 1 dot ball.');
+  assert.deepEqual(simpleQuery('How many runs has ann scored?', ['Ann']), { intent: 'player_runs', player: 'Ann' });
 });
 
 test('commentary cannot add numbers of its own', () => {
